@@ -16,8 +16,14 @@ need existing video and give no object labels. evscene generates labelled data d
 from a scenario description, with domain randomisation, so you can train and test
 detectors, trackers and safety functions before (or alongside) real recordings.
 
-> **Status: v0.1 (development).** Part 1, *Scenes*, is complete. Calibration, benchmarks,
-> an engineering planner and an agent interface follow (see [Roadmap](#roadmap)).
+> **Status: v0.1 (development).** Part 1, *Scenes*, is complete, with a fast 2D backend and a
+> realistic 3D backend (three.js). Calibration, benchmarks, an engineering planner and an agent
+> interface follow (see [Roadmap](#roadmap)).
+
+![3D work cell: colour render and simulated events with labels](docs/images/cobot_safety_3d.png)
+*`cobot_safety_3d`: colour render (left) and the simulated event stream with instance boxes
+(right). Separation, closing speed and time to collision are computed between 3D body capsules
+and robot links, in metres.*
 
 ---
 
@@ -26,6 +32,7 @@ detectors, trackers and safety functions before (or alongside) real recordings.
 - [Quick start (command line)](#quick-start-command-line)
 - [Quick start (Python)](#quick-start-python)
 - [Scenario packs](#scenario-packs)
+- [Realistic 3D scenes](#realistic-3d-scenes)
 - [Describe your own scenario](#describe-your-own-scenario)
 - [What you get: data and labels](#what-you-get-data-and-labels)
 - [The sensor model](#the-sensor-model)
@@ -101,6 +108,8 @@ See [`examples/`](examples/) for a complete custom scene in Python and in YAML.
 | `conveyor_sorting` | Recycling / inspection | battery_cylinder, battery_coin, battery_pouch, can, bottle_cap, plastic | batteries_in_view, items_in_view |
 | `cobot_safety` | Human–robot collaboration | robot, person | separation_m, closing_speed_m_s, ttc_s, person_speed_m_s, tool_speed_m_s, zone |
 | `shapes` | Tutorials, debugging | circle, rectangle, triangle | – |
+| `industrial_person_3d` | Industrial safety, **3D** | person, forklift | people_moving, people_total, min_person_forklift_m |
+| `cobot_safety_3d` | Human–robot collaboration, **3D** | robot, person | separation_m, closing_speed_m_s, ttc_s, person_speed_m_s, tool_speed_m_s, zone |
 
 Each pack randomises its scenario on every seed: object counts, sizes, speeds, paths,
 contrast, textures, lighting level, 100 Hz flicker, camera vibration. Difficult cases
@@ -113,6 +122,60 @@ ISO 10218 / ISO/TS 15066.
 
 **Writing a pack:** a pack is a function `build(rng, **params) -> Scene` decorated with
 `@register(...)`. See [`evscene/packs/shapes.py`](evscene/packs/shapes.py) for a minimal one.
+
+## Realistic 3D scenes
+
+The `*_3d` packs use a three.js renderer driven from Python through headless Chrome. The
+outputs are the same as for 2D scenes, so `simulate`, labels, file formats and previews work
+unchanged.
+
+- **People:** articulated, anatomically proportioned bodies with a gait cycle tied to walking
+  speed, idle sway and head turns, varied skin tones and clothing, optional hard hats and
+  high-visibility vests with reflective tape.
+- **Robot:** 6-axis collaborative arm (UR-like proportions) on a pedestal, with gripper and metal materials.
+- **Vehicles:** forklift with mast, carriage, forks and optional load.
+- **Environments:** warehouse aisle (racks, pallets, cardboard boxes, painted lanes, concrete
+  floor) and robot work cell (hazard-taped zone, safety fence, workbench).
+- **Light and camera:** shadows, ceiling lamps with 100 Hz mains flicker, perspective camera with vibration.
+- **Exact labels:** every frame is rendered twice, a lit luminance pass and an unlit object-ID
+  pass without anti-aliasing, so per-event labels are exact. Metric labels use true 3D positions.
+
+![3D warehouse: colour render and simulated events](docs/images/industrial_person_3d.png)
+*`industrial_person_3d`: a worker who has paused leaves almost no events, while slight camera
+vibration makes the high-contrast racks fire: a typical hard case for event-based person detection.*
+
+**Install**
+
+```bash
+pip install -e ".[3d]"
+playwright install chromium          # or set EVSCENE_CHROME=/path/to/chrome
+```
+
+**Use**
+
+```bash
+evscene preview cobot_safety_3d --out cobot3d.mp4 --fps 500
+evscene generate industrial_person_3d --n 20 --out data/warehouse3d --fps 500
+```
+
+```python
+from evscene import packs
+from evscene.simulate import simulate
+
+scene = packs.build("cobot_safety_3d", seed=2)
+png = scene.snapshot_png(1.5)                     # tone-mapped colour image of the scene
+result = simulate(scene, "evk4", fps=500)
+scene.close()
+```
+
+You can also write your own 3D spec (camera, environment, lighting, actors with floor paths):
+see `evscene.render3d.Scene3D` and `evscene/packs/scenes3d.py`.
+
+**Speed.** Rendering dominates. On a 2-core cloud machine with software OpenGL, a 2 s sample at
+320×240 and 500 frames/s takes about 55 s. With a GPU, Chrome renders far faster. Lower `--fps`
+for quick previews (timestamps are still interpolated between frames).
+
+A native C++ backend (threepp) is planned for speed; the scene spec is designed for it.
 
 ## Describe your own scenario
 
@@ -199,17 +262,20 @@ pip install -e ".[dev]"
 pytest
 ```
 
-29 tests, run on GitHub Actions for Python 3.10 and 3.13. They check the sensor against
+39 tests, run on GitHub Actions for Python 3.10 and 3.13, plus a job with Chromium for the
+3D renderer. They check the sensor against
 analytic results (⌊Δ/θ⌋ events per log step at interpolated times, constant intervals
 on a log ramp, contrast invariance, refractory period, mismatch statistics, shot-noise and
 hot-pixel rates, low-pass delay in the dark, ON/OFF symmetry) and the pipeline (instance
 maps and occlusion, labels inside boxes, boxes tracking the true position within 1.5 px,
 noise marking, reproducibility from seeds, every pack, cobot label consistency, file round
-trips, dataset regeneration, YAML scenes and the CLI).
+trips, dataset regeneration, YAML scenes and the CLI). For the 3D backend they check
+deterministic rendering, exact ID passes, world and image positions, 3D segment distance
+against brute force, capsule separation, and both 3D packs.
 
 ## Roadmap
 
-1. **Scenes** *(done, v0.1)*: scenario description, rendering, labelled datasets, packs.
+1. **Scenes** *(done, v0.1)*: scenario description, 2D and realistic 3D rendering, labelled datasets, packs.
 2. **Calibrate**: fit sensor parameters to short recordings from a real camera; quantify the sim-to-real gap.
 3. **Bench**: benchmark tasks (denoising, detection, tracking, flicker, time to collision) scored against ground truth, with baselines.
 4. **Plan**: application planner for engineers: event rate, bandwidth, lens, lighting and settings for a scenario.

@@ -65,4 +65,4 @@ def uniform(rng, lo, hi):
 
 
 # register the built-in packs
-from . import shapes, industrial, conveyor, cobot  # noqa: E402,F401
+from . import shapes, industrial, conveyor, cobot, scenes3d  # noqa: E402,F401

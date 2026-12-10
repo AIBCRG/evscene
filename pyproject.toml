@@ -19,6 +19,7 @@ classifiers = [
 
 [project.optional-dependencies]
 h5 = ["h5py"]
+3d = ["playwright>=1.40"]
 video = ["imageio>=2.9"]
 dev = ["pytest>=7"]
 

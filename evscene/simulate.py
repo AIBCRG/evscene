@@ -93,8 +93,12 @@ def simulate(scene: Scene, sensor: SensorConfig | str | None = "evk4", fps: floa
     _record = lambda k, t, img, inst: _label_frame(scene, k, t, img, inst, keep_frames, label_frames, frames_out, frame_t, tr)
     _record(0, 0.0, img, inst_prev)
 
+    prefetch = getattr(scene, "prefetch", None)       # 3D scenes render in batches
+    chunk = 32
     for k in range(1, n_steps + 1):
         t = k * dt
+        if prefetch and (k - 1) % chunk == 0:
+            prefetch([j * dt for j in range(k, min(n_steps, k + chunk - 1) + 1)])
         img, inst, cls = scene.render(t)
         ev = dvs.step(img, t)
         if len(ev):

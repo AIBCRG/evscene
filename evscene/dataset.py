@@ -90,7 +90,11 @@ def generate_dataset(pack: str, n: int, out_dir, seed: int = 0, params: dict | N
         W, H = scene.camera.width, scene.camera.height
         cfg = randomized_sensor(np.random.default_rng(s_seed + 1), sensor, width=W, height=H) if randomize_sensor \
             else make_config(sensor, width=W, height=H, seed=s_seed + 1)
-        res = simulate(scene, cfg, fps=fps, label_hz=label_hz, keep_frames=keep_frames)
+        try:
+            res = simulate(scene, cfg, fps=fps, label_hz=label_hz, keep_frames=keep_frames)
+        finally:
+            if hasattr(scene, "close"):        # 3D scenes hold a browser
+                scene.close()
         name = f"sample_{i:04d}"
         save_result(res, out / name, formats)
         index["samples"].append({"name": name, "seed": s_seed, "n_events": res.meta["n_events"],

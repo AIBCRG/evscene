@@ -83,7 +83,11 @@ def main(argv=None):
         from .simulate import simulate
         from .viz import save_preview_video
         scene = get_pack(a.pack).build(a.seed, **_params(a.set))
-        res = simulate(scene, a.sensor, fps=a.fps, label_hz=a.label_hz, keep_frames=True)
+        try:
+            res = simulate(scene, a.sensor, fps=a.fps, label_hz=a.label_hz, keep_frames=True)
+        finally:
+            if hasattr(scene, "close"):
+                scene.close()
         save_preview_video(res, a.out, window_ms=a.window_ms, speed=a.speed, mode=a.mode)
         print(f"{res.meta['n_events']:,} events; preview written to {a.out}")
         return 0
