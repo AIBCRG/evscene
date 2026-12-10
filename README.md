@@ -111,6 +111,9 @@ See [`examples/`](examples/) for a complete custom scene in Python and in YAML.
 | `industrial_person_3d` | Industrial safety, **3D** | person, forklift | people_moving, people_total, min_person_forklift_m |
 | `cobot_safety_3d` | Human–robot collaboration, **3D** | robot, person | separation_m, closing_speed_m_s, ttc_s, person_speed_m_s, tool_speed_m_s, zone |
 
+The 3D packs also record each person's 18 skeleton joints in 3D (in `state.keypoints.joints`),
+and the cobot pack includes an operator doing bench work next to the UR5e.
+
 Each pack randomises its scenario on every seed: object counts, sizes, speeds, paths,
 contrast, textures, lighting level, 100 Hz flicker, camera vibration. Difficult cases
 are included on purpose, for example workers who stop and become nearly invisible to an
@@ -129,10 +132,15 @@ The `*_3d` packs use a three.js renderer driven from Python through headless Chr
 outputs are the same as for 2D scenes, so `simulate`, labels, file formats and previews work
 unchanged.
 
-- **People:** articulated, anatomically proportioned bodies with a gait cycle tied to walking
-  speed, idle sway and head turns, varied skin tones and clothing, optional hard hats and
-  high-visibility vests with reflective tape.
-- **Robot:** 6-axis collaborative arm (UR-like proportions) on a pedestal, with gripper and metal materials.
+- **People:** photo-textured Microsoft Rocketbox avatars (construction worker male and female,
+  engineer) animated with **motion capture**: walking (male and female clips), idling, looking
+  around and bench work. Root motion is removed and walk playback follows the distance actually
+  travelled, so feet do not slide at any speed. Each person comes with **18 labelled skeleton
+  joints** (head, neck, spine, pelvis, shoulders, elbows, hands, fingers, hips, knees, feet).
+- **Robot:** the real **Universal Robots UR5e** (meshes and kinematic chain from MuJoCo Menagerie)
+  on a pedestal, with a two-finger gripper.
+- A fast procedural mode (`realistic=False`) uses code-built people and a UR-style arm instead,
+  with no asset loading.
 - **Vehicles:** forklift with mast, carriage, forks and optional load.
 - **Environments:** warehouse aisle (racks, pallets, cardboard boxes, painted lanes, concrete
   floor) and robot work cell (hazard-taped zone, safety fence, workbench).
@@ -171,9 +179,15 @@ scene.close()
 You can also write your own 3D spec (camera, environment, lighting, actors with floor paths):
 see `evscene.render3d.Scene3D` and `evscene/packs/scenes3d.py`.
 
-**Speed.** Rendering dominates. On a 2-core cloud machine with software OpenGL, a 2 s sample at
-320×240 and 500 frames/s takes about 55 s. With a GPU, Chrome renders far faster. Lower `--fps`
-for quick previews (timestamps are still interpolated between frames).
+**Speed.** Rendering dominates. On a 2-core cloud machine with software OpenGL, at 320×240 and
+500 frames/s: `industrial_person_3d` 2 s in about 60 s, `cobot_safety_3d` 3 s in about 110 s.
+With a GPU, Chrome renders far faster. Lower `--fps` for quick previews (timestamps are still
+interpolated between frames).
+
+**Asset credits.** People and motion capture: Microsoft Rocketbox Avatar Library (MIT). Robot:
+Universal Robots UR5e from MuJoCo Menagerie (BSD-3-Clause, © 2018 ROS Industrial Consortium).
+three.js r170 (MIT). Licence texts are in `evscene/render3d/web/assets/`. Asset preparation follows
+the RCSY single-workstation EVK4 testbed.
 
 A native C++ backend (threepp) is planned for speed; the scene spec is designed for it.
 
@@ -262,7 +276,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-37 tests, run on GitHub Actions for Python 3.10 and 3.13, plus a job with Chromium for the
+40 tests, run on GitHub Actions for Python 3.10 and 3.13, plus a job with Chromium for the
 3D renderer. They check the sensor against
 analytic results (⌊Δ/θ⌋ events per log step at interpolated times, constant intervals
 on a log ramp, contrast invariance, refractory period, mismatch statistics, shot-noise and
@@ -270,8 +284,9 @@ hot-pixel rates, low-pass delay in the dark, ON/OFF symmetry) and the pipeline (
 maps and occlusion, labels inside boxes, boxes tracking the true position within 1.5 px,
 noise marking, reproducibility from seeds, every pack, cobot label consistency, file round
 trips, dataset regeneration, YAML scenes and the CLI). For the 3D backend they check
-deterministic rendering, exact ID passes, world and image positions, 3D segment distance
-against brute force, capsule separation, and both 3D packs.
+deterministic rendering (including motion-capture playback), exact ID passes, 18-joint avatar
+skeletons, avatars staying on their paths, UR5e kinematics against the Menagerie link lengths,
+3D segment distance against brute force, capsule separation, and both 3D packs.
 
 ## Roadmap
 

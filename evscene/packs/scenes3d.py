@@ -28,7 +28,26 @@ def _pick(rng, pal):
     return [float(v) for v in pal[int(rng.integers(len(pal)))]]
 
 
-def _person(rng, aid, name, path, hardhat_prob=0.6, vest_prob=0.6):
+AVATARS = ["Construction_Male_01", "Construction_Female_01", "Business_Male_01"]
+AVATAR_P = [0.42, 0.42, 0.16]
+AVATAR_HEIGHT = {"Construction_Male_01": (1.75, 1.92), "Construction_Female_01": (1.62, 1.80), "Business_Male_01": (1.72, 1.88)}
+
+
+def _avatar(rng, aid, name, path=None, behaviour="idle", position=None, yaw=None):
+    """Photo-textured Rocketbox avatar animated with motion capture (walk + idle / look-around / bench work)."""
+    av = str(rng.choice(AVATARS, p=AVATAR_P))
+    a = {"id": aid, "kind": "avatar", "cls": "person", "name": name,
+         "params": {"avatar": av, "height": uniform(rng, *AVATAR_HEIGHT[av]), "behaviour": behaviour, "phase": uniform(rng, 0, 1)}}
+    if path is not None:
+        a["path"] = path
+    else:
+        a["position"], a["yaw"] = position, yaw
+    return a
+
+
+def _person(rng, aid, name, path, hardhat_prob=0.6, vest_prob=0.6, realistic=False, behaviour="idle"):
+    if realistic:
+        return _avatar(rng, aid, name, path, behaviour)
     return {"id": aid, "kind": "human", "cls": "person", "name": name, "path": path,
             "params": {"height": uniform(rng, 1.55, 1.92), "build": uniform(rng, 0.9, 1.15), "skin": _pick(rng, SKIN),
                        "shirt": _pick(rng, SHIRT), "pants": _pick(rng, PANTS), "short_sleeves": bool(rng.random() < 0.3),
@@ -58,9 +77,9 @@ def _warehouse_annotator(scene, t):
           "Realistic 3D warehouse aisle: workers (hard hats, vests, pauses), a forklift, racks, shadows, 100 Hz lamps.",
           classes=["person", "forklift"],
           defaults=dict(width=320, height=240, duration=2.0, max_people=3, forklift_prob=0.6, flicker_prob=0.6,
-                        shake_prob=0.3, allow_stops=True, shadows=True),
+                        shake_prob=0.3, allow_stops=True, shadows=True, realistic=True),
           extras=["people_moving", "people_total", "min_person_forklift_m"], domain="industrial safety (3D)")
-def build_warehouse(rng, width, height, duration, max_people, forklift_prob, flicker_prob, shake_prob, allow_stops, shadows):
+def build_warehouse(rng, width, height, duration, max_people, forklift_prob, flicker_prob, shake_prob, allow_stops, shadows, realistic):
     flicker = 100.0 if rng.random() < flicker_prob else 0.0
     spec = {
         "seed": int(rng.integers(1 << 30)),
@@ -91,7 +110,8 @@ def build_warehouse(rng, width, height, duration, max_people, forklift_prob, fli
         else:
             zz = z + uniform(rng, -1.0, 1.0)
             path = [[t0, x0, z], [t0 + T, x1, zz]]
-        spec["actors"].append(_person(rng, i + 1, f"worker{i + 1}", path))
+        spec["actors"].append(_person(rng, i + 1, f"worker{i + 1}", path, realistic=realistic,
+                                      behaviour=str(rng.choice(["idle", "look"]))))
     if rng.random() < forklift_prob:
         z = uniform(rng, 0.5, 4.5)
         v = uniform(rng, 1.5, 3.0)
@@ -130,10 +150,10 @@ def _cobot_annotator_factory(stop_m, slow_m, h=0.02):
           "Realistic 3D work cell: 6-axis cobot and a person approaching, passing or stopping near it; 3D separation, TTC, zone.",
           classes=["robot", "person"],
           defaults=dict(width=320, height=240, duration=3.0, stop_m=0.5, slow_m=1.2, person_speed=(0.6, 1.6),
-                        flicker_prob=0.4, shadows=True),
+                        flicker_prob=0.4, shadows=True, realistic=True),
           extras=["separation_m", "closing_speed_m_s", "ttc_s", "person_speed_m_s", "tool_speed_m_s", "zone"],
           domain="human-robot collaboration safety (3D)")
-def build_cobot(rng, width, height, duration, stop_m, slow_m, person_speed, flicker_prob, shadows):
+def build_cobot(rng, width, height, duration, stop_m, slow_m, person_speed, flicker_prob, shadows, realistic):
     flicker = 100.0 if rng.random() < flicker_prob else 0.0
     ang = uniform(rng, -0.7, 0.7)          # camera in front of the cell (the fence is at the back, -z)
     dist = uniform(rng, 3.4, 4.6)
@@ -147,21 +167,36 @@ def build_cobot(rng, width, height, duration, stop_m, slow_m, person_speed, flic
         "lighting": {"ambient": uniform(rng, 0.3, 0.8), "key": uniform(rng, 0.8, 1.8), "flicker_hz": flicker,
                      "flicker_depth": uniform(rng, 0.03, 0.1), "lamps": _lamps(rng, flicker, 0.06, xs=(-2.5, 2.5), zs=(-1.5, 2.0))},
         "exposure": uniform(rng, 60, 160), "shadows": bool(shadows),
-        "actors": [{"id": 1, "kind": "robot", "cls": "robot", "name": "cobot", "position": [0.0, 0.0], "yaw": uniform(rng, -math.pi, math.pi),
+        "actors": [],
+    }
+    yaw = uniform(rng, -math.pi, math.pi)
+    if realistic:   # real UR5e (MuJoCo Menagerie meshes and kinematics)
+        spec["actors"].append({"id": 1, "kind": "ur5e", "cls": "robot", "name": "ur5e", "position": [0.0, 0.0], "yaw": yaw,
+                               "params": {"pedestal": uniform(rng, 0.7, 0.85),
+                                          "motion": {"center": [uniform(rng, -1, 1), -1.3, 1.7, -1.97, -1.57, 0.0],
+                                                     "amp": [uniform(rng, 0.5, 1.3), uniform(rng, 0.2, 0.4), uniform(rng, 0.3, 0.55), 0.4, 0.5, 1.0],
+                                                     "freq": [uniform(rng, 0.1, 0.3), uniform(rng, 0.15, 0.35), uniform(rng, 0.2, 0.4), 0.3, 0.2, 0.4],
+                                                     "phase": [uniform(rng, 0, 6.28) for _ in range(6)], "grip_freq": uniform(rng, 0.2, 0.5)}}})
+    else:
+        spec["actors"].append({"id": 1, "kind": "robot", "cls": "robot", "name": "cobot", "position": [0.0, 0.0], "yaw": yaw,
                     "params": {"pedestal": uniform(rng, 0.6, 0.85), "scale": uniform(rng, 0.85, 1.1),
                                "motion": {"center": [uniform(rng, -1, 1), -0.6, 1.3, -0.7, 0.0, 0.0],
                                           "amp": [uniform(rng, 0.5, 1.4), uniform(rng, 0.2, 0.45), uniform(rng, 0.3, 0.6), 0.4, 0.6, 1.0],
                                           "freq": [uniform(rng, 0.1, 0.3), uniform(rng, 0.15, 0.35), uniform(rng, 0.2, 0.4), 0.3, 0.2, 0.4],
-                                          "phase": [uniform(rng, 0, 6.28) for _ in range(6)]}}}],
-    }
-    beh = str(rng.choice(["approach_leave", "pass_by", "approach_stop"]))
+                                          "phase": [uniform(rng, 0, 6.28) for _ in range(6)]}}})
+    beh = str(rng.choice(["approach_leave", "pass_by", "approach_stop", "work_at_bench"], p=[0.3, 0.25, 0.25, 0.2]))
     v = uniform(rng, *person_speed)
     a0 = uniform(rng, -0.25, math.pi + 0.25)   # enter from the open front and sides, never through the fence
     start = (4.0 * math.cos(a0), 4.0 * math.sin(a0))
     near_r = uniform(rng, 0.5, 1.5)
     an = a0 + uniform(rng, -0.4, 0.4)
     near = (near_r * math.cos(an), near_r * math.sin(an))
-    if beh == "pass_by":
+    if beh == "work_at_bench":
+        # operator stands at the bench next to the robot, doing bench work (motion-capture clip)
+        bx = spec["environment"]["bench_dx"]
+        pos = [bx + uniform(rng, -0.4, 0.4), uniform(rng, 0.35, 0.6)]
+        path = [[0.0, *pos], [duration + 60.0, *pos]]
+    elif beh == "pass_by":
         a1 = math.pi - a0 + uniform(rng, -0.3, 0.3)     # leave on the other side, through the front
         end = (4.0 * math.cos(a1), 4.0 * math.sin(a1))
         mid = (uniform(rng, -0.8, 0.8), uniform(rng, 0.9, 2.0))
@@ -172,6 +207,10 @@ def build_cobot(rng, width, height, duration, stop_m, slow_m, person_speed, flic
         dwell = uniform(rng, 0.3, 1.0)
         path = [[0.0, *start], [T1, *near], [T1 + dwell, *near]]
         path.append([2 * T1 + dwell, *start] if beh == "approach_leave" else [T1 + 30.0, *near])
-    spec["actors"].append(_person(rng, 2, "operator", path, hardhat_prob=0.3, vest_prob=0.4))
+    if realistic and beh == "work_at_bench":
+        spec["actors"].append(_avatar(rng, 2, "operator", behaviour="work", position=pos, yaw=math.pi))
+    else:
+        spec["actors"].append(_person(rng, 2, "operator", path, hardhat_prob=0.3, vest_prob=0.4, realistic=realistic,
+                                      behaviour=str(rng.choice(["idle", "look"]))))
     return Scene3D(spec, duration=duration, name="cobot_safety_3d", annotator=_cobot_annotator_factory(stop_m, slow_m),
                    info={"zone_thresholds_m": {"stop": stop_m, "slow": slow_m}, "behaviour": beh, "note": "illustrative thresholds"})

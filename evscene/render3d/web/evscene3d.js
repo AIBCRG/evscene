@@ -9,6 +9,7 @@
 // Units: metres, seconds, radians. Y is up. Characters face +Z in their local frame.
 
 import * as THREE from './three.module.min.js';
+import { buildAvatar, buildUR5e, AVATARS, JOINTS } from './assets3d.js';
 
 THREE.ColorManagement.enabled = false;   // linear values everywhere: exact IDs, physical luminance
 
@@ -329,6 +330,11 @@ function workcell(scene, E, r) {
 
 // ---------------------------------------------------------------- world
 class World {
+  static async create(spec) {
+    const w = new World(spec);
+    await w.addActors();
+    return w;
+  }
   constructor(spec) {
     this.spec = spec; const C = spec.camera; this.W = C.width; this.H = C.height;
     const r = rng(spec.seed ?? 1);
@@ -345,26 +351,31 @@ class World {
     this.camera = new THREE.PerspectiveCamera(C.fov ?? 60, this.W / this.H, 0.05, 60);
     this.camBase = { pos: new THREE.Vector3(...C.position), target: new THREE.Vector3(...C.target) };
     this.actors = [];
-    for (const A of spec.actors ?? []) {
-      const ar = rng((spec.seed ?? 1) * 7919 + A.id * 104729);
-      let obj;
-      if (A.kind === 'human') obj = buildHuman(A.params ?? {}, ar);
-      else if (A.kind === 'robot') obj = buildRobot(A.params ?? {}, ar);
-      else if (A.kind === 'forklift') obj = buildForklift(A.params ?? {}, ar);
-      else throw new Error('unknown actor kind ' + A.kind);
-      obj.spec = A; obj.path = A.path ? new FloorPath(A.path) : null;
-      if (A.position) obj.root.position.set(A.position[0], 0, A.position[1]);
-      if (A.yaw !== undefined) obj.root.rotation.y = A.yaw;
-      this.scene.add(obj.root); this.actors.push(obj);
-      const idc = new THREE.MeshBasicMaterial({ color: new THREE.Color(A.id / 255, 0, 0), fog: false });
-      obj.root.traverse(o => { if (o.isMesh) o.userData.idMat = idc; });
-    }
     this.black = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
     this.blackLine = new THREE.LineBasicMaterial({ color: 0x000000, fog: false });
     this.rtLum = new THREE.WebGLRenderTarget(this.W, this.H, { type: THREE.FloatType });
     this.rtId = new THREE.WebGLRenderTarget(this.W, this.H, { type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.bufF = new Float32Array(this.W * this.H * 4); this.bufU = new Uint8Array(this.W * this.H * 4);
     this.exposure = spec.exposure ?? 100;
+  }
+  async addActors() {
+    for (const A of this.spec.actors ?? []) {
+      const ar = rng((this.spec.seed ?? 1) * 7919 + A.id * 104729);
+      const idColor = new THREE.Color(A.id / 255, 0, 0);
+      let obj;
+      if (A.kind === 'human') obj = buildHuman(A.params ?? {}, ar);
+      else if (A.kind === 'avatar') obj = await buildAvatar(A.params ?? {}, idColor);
+      else if (A.kind === 'robot') obj = buildRobot(A.params ?? {}, ar);
+      else if (A.kind === 'ur5e') obj = await buildUR5e(A.params ?? {});
+      else if (A.kind === 'forklift') obj = buildForklift(A.params ?? {}, ar);
+      else throw new Error('unknown actor kind ' + A.kind);
+      obj.spec = A; obj.path = A.path ? new FloorPath(A.path) : null;
+      if (A.position) obj.root.position.set(A.position[0], 0, A.position[1]);
+      if (A.yaw !== undefined) obj.root.rotation.y = A.yaw;
+      this.scene.add(obj.root); this.actors.push(obj);
+      const idc = new THREE.MeshBasicMaterial({ color: idColor, fog: false });
+      obj.root.traverse(o => { if (o.isMesh && !(obj.ownIdMaterials && o.userData.idMat)) o.userData.idMat = idc; });
+    }
   }
   update(t) {
     for (const a of this.actors) {
@@ -422,7 +433,7 @@ class World {
 function b64(u8) { let s = ''; const C = 0x8000; for (let i = 0; i < u8.length; i += C) s += String.fromCharCode.apply(null, u8.subarray(i, i + C)); return btoa(s); }
 let world = null;
 window.evscene = {
-  init(spec) { world = new World(spec); const gl = world.renderer.getContext(); const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  async init(spec) { world = await World.create(spec); const gl = world.renderer.getContext(); const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     return { ok: true, width: world.W, height: world.H, gl: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), three: THREE.REVISION }; },
   renderBatch(times) {
     const N = world.W * world.H, lum = new Float32Array(N * times.length), ids = new Uint8Array(N * times.length);
@@ -432,4 +443,6 @@ window.evscene = {
   states(t) { return world.states(t); },
   snapshot(t) { world.update(t); world.renderer.setRenderTarget(null); world.renderer.toneMapping = THREE.ACESFilmicToneMapping; world.renderer.render(world.scene, world.camera); world.renderer.toneMapping = THREE.NoToneMapping; return world.renderer.domElement.toDataURL('image/png'); },
 };
+window.evscene.avatars = Object.keys(AVATARS);
+window.evscene.joints = JOINTS;
 window.evsceneReady = true;

@@ -27,7 +27,8 @@ import numpy as np
 
 WEB_DIR = (Path(__file__).parent / "web").resolve()
 _HOST = "http://evscene.local/"
-_MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json"}
+_MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".fbx": "application/octet-stream",
+         ".jpg": "image/jpeg", ".png": "image/png"}
 
 
 def _find_chrome() -> str | None:
@@ -42,6 +43,7 @@ def _find_chrome() -> str | None:
 
 
 _SHARED = {"pw": None, "browser": None}
+_gz_cache: dict = {}
 
 
 def _browser(chrome: str | None = None):
@@ -94,18 +96,27 @@ class Renderer3D:
         self._page.route(_HOST + "**", self._serve)
         self._page.goto(_HOST + "index.html")
         self._page.wait_for_function("window.evsceneReady === true", timeout=30000)
-        self.info = self._page.evaluate("spec => window.evscene.init(spec)", spec)
+        self.info = self._page.evaluate("spec => window.evscene.init(spec)", spec)   # async: waits for assets
         if self._errors:
             raise RuntimeError("3D renderer error: " + "; ".join(self._errors))
         self.W, self.H = int(self.info["width"]), int(self.info["height"])
 
     def _serve(self, route):
         name = route.request.url[len(_HOST):].split("?")[0] or "index.html"
-        f = WEB_DIR / name
-        if not f.is_file() or WEB_DIR not in f.resolve().parents:
+        f = (WEB_DIR / name).resolve()
+        if WEB_DIR not in f.parents:
             route.fulfill(status=404, body="not found")
             return
-        route.fulfill(status=200, body=f.read_bytes(), content_type=_MIME.get(f.suffix, "application/octet-stream"))
+        gz = f.with_name(f.name + ".gz")
+        if f.is_file():
+            body = f.read_bytes()
+        elif gz.is_file():                      # large assets are stored compressed
+            import gzip
+            body = _gz_cache.get(gz) or _gz_cache.setdefault(gz, gzip.decompress(gz.read_bytes()))
+        else:
+            route.fulfill(status=404, body="not found")
+            return
+        route.fulfill(status=200, body=body, content_type=_MIME.get(f.suffix, "application/octet-stream"))
 
     def render_many(self, times) -> tuple[np.ndarray, np.ndarray]:
         """Render several times; returns luminance (k, H, W) float32 and ids (k, H, W) uint8."""
