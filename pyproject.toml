@@ -9,7 +9,7 @@ description = "Scenario-based synthetic event-camera datasets with ground-truth 
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.22", "opencv-python-headless>=4.5", "pyyaml>=6"]
+dependencies = ["numpy>=1.22", "scipy>=1.8", "opencv-python-headless>=4.5", "pyyaml>=6"]
 keywords = ["event camera", "dynamic vision sensor", "neuromorphic", "synthetic data", "simulation", "dataset"]
 classifiers = [
   "Programming Language :: Python :: 3",
