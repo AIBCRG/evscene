@@ -32,5 +32,8 @@ Homepage = "https://github.com/AIBCRG/evscene"
 [tool.setuptools.packages.find]
 include = ["evscene*"]
 
+[tool.setuptools.package-data]
+evscene = ["render3d/web/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

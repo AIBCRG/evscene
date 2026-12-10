@@ -103,7 +103,7 @@ def test_simulation_is_reproducible():
 
 
 # --------------------------------------------------------------------- packs
-@pytest.mark.parametrize("name", [p.name for p in packs.list_packs()])
+@pytest.mark.parametrize("name", [p.name for p in packs.list_packs() if not p.name.endswith("_3d")])  # 3D packs: test_render3d.py
 def test_each_pack_builds_simulates_and_labels(name):
     p = packs.get_pack(name)
     scene = p.build(seed=1, width=160, height=120, duration=0.4)
