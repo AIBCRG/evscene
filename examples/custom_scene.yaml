@@ -1,0 +1,35 @@
+# A custom scene in YAML. Run:  evscene scene examples/custom_scene.yaml --out data/custom
+name: lab_bench
+duration: 2.0
+camera: {width: 320, height: 240, shake_amp: 0.3, metres_per_pixel: 0.004}
+background:
+  intensity: 40
+  gradient: 0.2
+  texture_amp: 0.15
+  structures:
+    - {box: [0, 200, 320, 240], intensity: 70}        # table edge
+lighting: {gain: 1.0, flicker_hz: 100, flicker_depth: 0.05}
+objects:
+  - type: circle                                       # a ball rolling across
+    cls: ball
+    radius: 12
+    intensity: 250
+    texture_amp: 0.2
+    trajectory: {type: linear, x0: -20, y0: 120, vx: 180, vy: 0}
+  - type: rect                                         # a spinning plate
+    cls: plate
+    w: 50
+    h: 20
+    intensity: 10
+    trajectory: {type: linear, x0: 220, y0: 70, vx: 0, vy: 0, omega: 6.0}
+  - type: human                                        # someone walking behind, with a pause
+    cls: person
+    height: 110
+    intensity: 160
+    trajectory: {type: waypoints, points: [[0, 340, 200], [0.8, 200, 200], [1.4, 200, 200], [2.0, 100, 200]]}
+  - type: flicker_light                                # a status LED blinking at 50 Hz
+    cls: led
+    radius: 4
+    freq: 50
+    intensity: 400
+    trajectory: {type: static, x: 300, y: 20}
