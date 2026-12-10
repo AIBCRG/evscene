@@ -262,7 +262,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-39 tests, run on GitHub Actions for Python 3.10 and 3.13, plus a job with Chromium for the
+37 tests, run on GitHub Actions for Python 3.10 and 3.13, plus a job with Chromium for the
 3D renderer. They check the sensor against
 analytic results (⌊Δ/θ⌋ events per log step at interpolated times, constant intervals
 on a log ramp, contrast invariance, refractory period, mismatch statistics, shot-noise and

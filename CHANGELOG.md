@@ -10,4 +10,4 @@
 - Realistic 3D backend (three.js via headless Chrome): articulated humans with gait, 6-axis cobot,
   forklift, warehouse and work-cell environments, shadows, flickering lamps, exact object-ID pass;
   3D packs industrial_person_3d and cobot_safety_3d with metric 3D labels.
-- 39 tests; CI on Python 3.10 and 3.13 plus a 3D job with Chromium.
+- 37 tests; CI on Python 3.10 and 3.13 plus a 3D job with Chromium.
