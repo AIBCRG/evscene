@@ -3,7 +3,7 @@
 **Scenario-based synthetic event-camera datasets with ground-truth labels.**
 
 [![tests](https://github.com/AIBCRG/evscene/actions/workflows/tests.yml/badge.svg)](https://github.com/AIBCRG/evscene/actions/workflows/tests.yml)
-![python](https://img.shields.io/badge/python-3.9%2B-blue)
+![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-green)
 
 Describe an application scenario (objects, motion, lighting, camera) and get event-camera
@@ -39,7 +39,7 @@ detectors, trackers and safety functions before (or alongside) real recordings.
 
 ## Install
 
-Requires Python 3.9 or newer.
+Requires Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/AIBCRG/evscene.git
@@ -199,7 +199,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-29 tests, run on GitHub Actions for Python 3.9 and 3.12. They check the sensor against
+29 tests, run on GitHub Actions for Python 3.10 and 3.13. They check the sensor against
 analytic results (⌊Δ/θ⌋ events per log step at interpolated times, constant intervals
 on a log ramp, contrast invariance, refractory period, mismatch statistics, shot-noise and
 hot-pixel rates, low-pass delay in the dark, ON/OFF symmetry) and the pipeline (instance

@@ -7,4 +7,4 @@
   scenario labels; NPZ, DAT, CSV, HDF5, COCO and frame outputs; MP4 previews.
 - Scenario packs: industrial_person, conveyor_sorting, cobot_safety, shapes.
 - Dataset generation with domain randomisation and optional sensor randomisation; CLI; YAML scenes.
-- 29 tests; CI on Python 3.9 and 3.12.
+- 29 tests; CI on Python 3.10 and 3.13.
